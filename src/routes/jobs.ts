@@ -1,6 +1,8 @@
+Warning: fsu was declared with const; use let for reassignable variables.
 import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../db.js';
+import { config } from '../config.js';
 import { audit, requireAuth, requireRole } from '../security.js';
 import { id } from '../security.js';
 
@@ -49,6 +51,56 @@ jobsRouter.get('/', async (req, res, next) => {
     res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
     res.json({ items, page, limit, hasMore: items.length === limit });
   } catch (error) { next(error); }
+});
+
+// Public JSearch proxy: keep the RapidAPI key on the server, never in browser code.
+jobsRouter.get('/external-search', async (req, res) => {
+  const parsed = z.object({
+    q: z.string().trim().max(100).optional(),
+    location: z.string().trim().max(80).optional(),
+  }).safeParse(req.query);
+  if (!parsed.success) return res.status(400).json({ error: 'invalid_query' });
+  if (!config.JSEARCH_RAPIDAPI_KEY) return res.status(503).json({ error: 'external_jobs_unavailable' });
+
+  const searchTerms = [parsed.data.q, parsed.data.location, 'Saudi Arabia'].filter(Boolean).join(' ');
+  const url = new URL('https://jsearch.p.rapidapi.com/search');
+  url.searchParams.set('query', searchTerms || 'jobs in Saudi Arabia');
+  url.searchParams.set('country', 'sa');
+  url.searchParams.set('num_pages', '1');
+
+  try {
+    const response = await fetch(url, {
+      headers: {
+        'X-RapidAPI-Key': config.JSEARCH_RAPIDAPI_KEY,
+        'X-RapidAPI-Host': 'jsearch.p.rapidapi.com',
+      },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) {
+      return res.status(response.status === 429 ? 429 : 502).json({ error: response.status === 429 ? 'external_jobs_rate_limited' : 'external_jobs_failed' });
+    }
+    const payload: unknown = await response.json();
+    const rows = z.object({ data: z.array(z.record(z.string(), z.unknown())).optional() }).safeParse(payload);
+    if (!rows.success) return res.status(502).json({ error: 'external_jobs_failed' });
+
+    const items = (rows.data.data ?? []).slice(0, 20).map((job) => ({
+      id: String(job.job_id ?? ''),
+      external: true,
+      title: String(job.job_title ?? 'وظيفة'),
+      company: String(job.employer_name ?? 'جهة توظيف'),
+      city: [job.job_city, job.job_country].filter((v) => typeof v === 'string' && v).join('، ') || 'السعودية',
+      role: 'أخرى', rank: 'متوسط', exp: 'غير محدد', nature: String(job.job_employment_type ?? 'دوام كامل'),
+      gender: 'للجميع', degree: 'غير محدد', salary: null, vacancies: 1,
+      age: job.job_posted_at_datetime_utc ? Math.max(0, Math.floor((Date.now() - Date.parse(String(job.job_posted_at_datetime_utc))) / 86_400_000)) : 0,
+      tag: 'من مصدر خارجي',
+      applyUrl: typeof job.job_apply_link === 'string' ? job.job_apply_link : '',
+      logo: '◈',
+    }));
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+    return res.json({ items });
+  } catch {
+    return res.status(502).json({ error: 'external_jobs_failed' });
+  }
 });
 
 jobsRouter.get('/:jobId', async (req, res, next) => {
