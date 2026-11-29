@@ -1,6 +1,6 @@
 /// <reference path="./types.d.ts" />
 import express from 'express';
-import * as helmet from 'helmet';
+import { createRequire } from 'node:module';
 import cors from 'cors';
 import session from 'express-session';
 import connectPgSimple from 'connect-pg-simple';
@@ -19,6 +19,11 @@ import { profileRouter } from './routes/profile.js';
 import { adminRouter } from './routes/admin.js';
 
 const logger = pino({ redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'] });
+type HelmetOptions = {
+  contentSecurityPolicy: { directives: Record<string, string[]> };
+  crossOriginResourcePolicy: { policy: 'same-origin' };
+};
+const helmet = createRequire(import.meta.url)('helmet') as (options: HelmetOptions) => express.RequestHandler;
 const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 1, enableOfflineQueue: false });
 const PgSession = connectPgSimple(session);
 const app = express();
@@ -32,7 +37,7 @@ app.use((req, res, next) => {
   res.on('finish', () => logger.info({ method: req.method, path: req.path, status: res.statusCode, durationMs: Date.now() - startedAt }, 'request'));
   next();
 });
-app.use(helmet.default({
+app.use(helmet({
   contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], baseUri: ["'self'"], connectSrc: ["'self'"], fontSrc: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"], imgSrc: ["'self'", 'data:'], objectSrc: ["'none'"], scriptSrc: ["'self'"], styleSrc: ["'self'"] } },
   crossOriginResourcePolicy: { policy: 'same-origin' },
 }));
