@@ -22,7 +22,7 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
   const q = (url.searchParams.get('q') ?? '').trim().slice(0, 100);
   const location = (url.searchParams.get('location') ?? 'السعودية').trim().slice(0, 80);
   const apiUrl = new URL('https://jsearch.p.rapidapi.com/search');
-  apiUrl.searchParams.set('query', [q || 'وظائف', location, 'Saudi Arabia'].filter(Boolean).join(' '));
+  apiUrl.searchParams.set('query', [q || 'jobs', location, 'Saudi Arabia'].filter(Boolean).join(' '));
   apiUrl.searchParams.set('country', 'sa');
   apiUrl.searchParams.set('num_pages', '1');
 
@@ -38,12 +38,13 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
     }
 
     const payload = await response.json() as { data?: Record<string, unknown>[] };
+    const cityNames: Record<string, string> = { riyadh: 'الرياض', jeddah: 'جدة', dammam: 'الدمام', mecca: 'مكة المكرمة', medina: 'المدينة المنورة', abha: 'أبها' };
     const items = (Array.isArray(payload.data) ? payload.data : []).slice(0, 20).map((job) => ({
       id: String(job.job_id ?? ''),
       external: true,
       title: String(job.job_title ?? 'وظيفة'),
       company: String(job.employer_name ?? 'جهة توظيف'),
-      city: [job.job_city, job.job_country].filter((value) => typeof value === 'string' && value).join('، ') || 'السعودية',
+      city: cityNames[String(job.job_city ?? '').toLowerCase()] ?? String(job.job_city ?? 'السعودية'),
       role: 'أخرى',
       rank: 'متوسط',
       exp: 'غير محدد',
