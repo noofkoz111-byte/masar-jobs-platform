@@ -62,7 +62,7 @@ jobsRouter.get('/external-search', async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: 'invalid_query' });
   if (!config.JSEARCH_RAPIDAPI_KEY) return res.status(503).json({ error: 'external_jobs_unavailable' });
 
-  const searchTerms = [parsed.data.q, parsed.data.location, 'Saudi Arabia'].filter(Boolean).join(' ');
+  const searchTerms = [parsed.data.q || 'jobs', parsed.data.location, 'Saudi Arabia'].filter(Boolean).join(' ');
   const url = new URL('https://jsearch.p.rapidapi.com/search');
   url.searchParams.set('query', searchTerms || 'jobs in Saudi Arabia');
   url.searchParams.set('country', 'sa');
@@ -83,12 +83,13 @@ jobsRouter.get('/external-search', async (req, res) => {
     const rows = z.object({ data: z.array(z.record(z.string(), z.unknown())).optional() }).safeParse(payload);
     if (!rows.success) return res.status(502).json({ error: 'external_jobs_failed' });
 
+    const cityNames: Record<string, string> = { riyadh: 'الرياض', jeddah: 'جدة', dammam: 'الدمام', mecca: 'مكة المكرمة', medina: 'المدينة المنورة', abha: 'أبها' };
     const items = (rows.data.data ?? []).slice(0, 20).map((job) => ({
       id: String(job.job_id ?? ''),
       external: true,
       title: String(job.job_title ?? 'وظيفة'),
       company: String(job.employer_name ?? 'جهة توظيف'),
-      city: [job.job_city, job.job_country].filter((v) => typeof v === 'string' && v).join('، ') || 'السعودية',
+      city: cityNames[String(job.job_city ?? '').toLowerCase()] ?? String(job.job_city ?? 'السعودية'),
       role: 'أخرى', rank: 'متوسط', exp: 'غير محدد', nature: String(job.job_employment_type ?? 'دوام كامل'),
       gender: 'للجميع', degree: 'غير محدد', salary: null, vacancies: 1,
       age: job.job_posted_at_datetime_utc ? Math.max(0, Math.floor((Date.now() - Date.parse(String(job.job_posted_at_datetime_utc))) / 86_400_000)) : 0,
