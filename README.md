@@ -1,3 +1,4 @@
+Warning: fsu was declared with const; use let for reassignable variables.
 # منصة مسار للتوظيف
 
 واجهة عربية مرتبطة بخادم TypeScript / Express 5 وقاعدة PostgreSQL. المشروع مبني على تدفق استكشاف الوظائف والتقديم وإدارة المنشآت الوارد في المخطط الأمني.
@@ -13,9 +14,14 @@
 
 لإنشاء مدير أول، ضعي `ADMIN_EMAIL` و`ADMIN_PASSWORD` قويًا مؤقتًا في البيئة ثم شغّلي `npm run admin:create`. لا توجد عملية تسجيل مدير عامة.
 
+## معاينة Vercel
+
+يُنشَر مجلد `public/` على Vercel كواجهة معاينة ببيانات وظائف تجريبية. البحث والتصفية يعملان، بينما تسجيل الدخول والتقديم يحتاجان ربط خادم Node.js بقاعدة PostgreSQL وRedis وإضافة متغيرات البيئة من `.env.example` إلى بيئة التشغيل.
+
 ## واجهات API
 
 - `GET /api/jobs` و`GET /api/jobs/:jobId`: الوظائف المنشورة فقط، مع بحث وفلاتر وتصفح صفحات.
+- `GET /api/jobs/external-search?q=...&location=...`: بحث عن وظائف حقيقية عبر JSearch؛ عيّني `JSEARCH_RAPIDAPI_KEY` في بيئة الخادم. المفتاح لا يوضع في الواجهة أو المستودع.
 - `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`.
 - `GET/PATCH /api/profile/me/profile` و`POST /api/profile/me/resume`.
 - `POST /api/jobs` للمنشآت المعتمدة، و`POST /api/jobs/:jobId/applications` للباحثين.
