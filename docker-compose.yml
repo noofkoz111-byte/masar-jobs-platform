@@ -1,0 +1,32 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: masar
+      POSTGRES_USER: masar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-masar_dev_password}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["masar_pg:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U masar -d masar"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:-masar_redis_dev}"]
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: ["masar_redis:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-masar_redis_dev}", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  clamav:
+    image: clamav/clamav:stable
+    ports: ["127.0.0.1:3310:3310"]
+    volumes: ["clamav_db:/var/lib/clamav"]
+volumes:
+  masar_pg:
+  masar_redis:
+  clamav_db:
