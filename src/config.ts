@@ -14,6 +14,7 @@ const envSchema = z.object({
   UPLOAD_MAX_BYTES: z.coerce.number().int().min(1024).max(10 * 1024 * 1024).default(5 * 1024 * 1024),
   CLAMAV_HOST: z.string().default('localhost'),
   CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
+  JSEARCH_RAPIDAPI_KEY: z.preprocess((value) => value === '' ? undefined : value, z.string().min(1).optional()),
 });
 
 export const config = envSchema.parse(process.env);
